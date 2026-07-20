@@ -75,7 +75,8 @@ func (f *Field) RunPoint(maxSteps uint64) iter.Seq2[GridAxes, image.Point] {
 			rule := Step(currAxes, f.Limit)
 			isRightTurn := f.Rules[rule]
 
-			centerPoint := f.GetCenterPoint(currAxes)
+			//centerPoint := f.GetCenterPoint(currAxes)
+			centerPoint := currAxes.GetCenterPoint()
 			if !yield(currAxes, centerPoint) {
 				return
 			}
