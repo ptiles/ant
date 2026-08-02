@@ -5,18 +5,39 @@ import (
 	"iter"
 )
 
-// RunAxesColor is used in cmd/ant
-func (f *Field) RunAxesColor(maxSteps uint64) iter.Seq2[GridAxes, uint8] {
-	return func(yield func(GridAxes, uint8) bool) {
-		initialTurn := f.InitialTurn()
-		geometry := f.geometry
-		currLine, prevLine, pointSign := initialTurn.CurrLine, initialTurn.PrevLine, initialTurn.sign
+func (f *Field) start() (
+	Geometry, uint8, []bool,
+	GridLine, GridLine, bool,
+	GridAxes, GridLine, bool,
+) {
+	geometry, limit, rules := f.geometry, f.Limit, f.Rules
+	currLine, prevLine, pointSign := f.CurrTurn.CurrLine, f.CurrTurn.PrevLine, f.CurrTurn.sign
 
-		var (
-			currAxes      GridAxes
-			nextLine      GridLine
-			nextPointSign bool
-		)
+	var (
+		currAxes      GridAxes
+		nextLine      GridLine
+		nextPointSign bool
+	)
+
+	return geometry, limit, rules,
+		currLine, prevLine, pointSign,
+		currAxes, nextLine, nextPointSign
+}
+
+func (f *Field) stop(currLine, prevLine GridLine, pointSign bool) {
+	f.CurrTurn = Turn{
+		CurrLine: currLine,
+		PrevLine: prevLine,
+		sign:     pointSign,
+	}
+}
+
+// RunAxesColor is used in cmd/ant
+func (f *Field) RunAxesColor(maxSteps int) iter.Seq2[GridAxes, uint8] {
+	return func(yield func(GridAxes, uint8) bool) {
+		geometry, limit, rules,
+			currLine, prevLine, pointSign,
+			currAxes, nextLine, nextPointSign := f.start()
 
 		for range maxSteps {
 			axisRotation := geometry[prevLine.Axis][currLine.Axis].rotation
@@ -30,10 +51,11 @@ func (f *Field) RunAxesColor(maxSteps uint64) iter.Seq2[GridAxes, uint8] {
 				currAxes.Axis1, currAxes.Coords.Offset1 = prevLine.Axis, prevLine.Offset
 			}
 
-			rule, pointColor := StepColor(currAxes, f.Limit)
-			isRightTurn := f.Rules[rule]
+			rule, pointColor := StepColor(currAxes, limit)
+			isRightTurn := rules[rule]
 
 			if !yield(currAxes, pointColor) {
+				f.stop(currLine, prevLine, pointSign)
 				return
 			}
 
@@ -44,21 +66,17 @@ func (f *Field) RunAxesColor(maxSteps uint64) iter.Seq2[GridAxes, uint8] {
 
 			currLine, prevLine, pointSign = nextLine, currLine, nextPointSign
 		}
+
+		f.stop(currLine, prevLine, pointSign)
 	}
 }
 
 // RunPoint was used in cmd/ant-dry
-func (f *Field) RunPoint(maxSteps uint64) iter.Seq2[GridAxes, image.Point] {
+func (f *Field) RunPoint(maxSteps int) iter.Seq2[GridAxes, image.Point] {
 	return func(yield func(GridAxes, image.Point) bool) {
-		initialTurn := f.InitialTurn()
-		geometry := f.geometry
-		currLine, prevLine, pointSign := initialTurn.CurrLine, initialTurn.PrevLine, initialTurn.sign
-
-		var (
-			currAxes      GridAxes
-			nextLine      GridLine
-			nextPointSign bool
-		)
+		geometry, limit, rules,
+			currLine, prevLine, pointSign,
+			currAxes, nextLine, nextPointSign := f.start()
 
 		for range maxSteps {
 			axisRotation := geometry[prevLine.Axis][currLine.Axis].rotation
@@ -72,12 +90,13 @@ func (f *Field) RunPoint(maxSteps uint64) iter.Seq2[GridAxes, image.Point] {
 				currAxes.Axis1, currAxes.Coords.Offset1 = prevLine.Axis, prevLine.Offset
 			}
 
-			rule := Step(currAxes, f.Limit)
-			isRightTurn := f.Rules[rule]
+			rule := Step(currAxes, limit)
+			isRightTurn := rules[rule]
 
 			//centerPoint := f.GetCenterPoint(currAxes)
 			centerPoint := currAxes.GetCenterPoint()
 			if !yield(currAxes, centerPoint) {
+				f.stop(currLine, prevLine, pointSign)
 				return
 			}
 
@@ -88,17 +107,17 @@ func (f *Field) RunPoint(maxSteps uint64) iter.Seq2[GridAxes, image.Point] {
 
 			currLine, prevLine, pointSign = nextLine, currLine, nextPointSign
 		}
+
+		f.stop(currLine, prevLine, pointSign)
 	}
 }
 
 // RunAxes is used in cmd/ant-dry and cmd/ant-batch/path
-func (f *Field) RunAxes(maxSteps uint64) iter.Seq[GridAxes] {
+func (f *Field) RunAxes(maxSteps int) iter.Seq[GridAxes] {
 	return func(yield func(GridAxes) bool) {
-		initialTurn := f.InitialTurn()
-		geometry := f.geometry
-		currLine, prevLine, pointSign := initialTurn.CurrLine, initialTurn.PrevLine, initialTurn.sign
-
-		var currAxes GridAxes
+		geometry, limit, rules,
+			currLine, prevLine, pointSign,
+			currAxes, nextLine, nextPointSign := f.start()
 
 		for range maxSteps {
 			axisRotation := geometry[prevLine.Axis][currLine.Axis].rotation
@@ -112,31 +131,32 @@ func (f *Field) RunAxes(maxSteps uint64) iter.Seq[GridAxes] {
 				currAxes.Axis1, currAxes.Coords.Offset1 = prevLine.Axis, prevLine.Offset
 			}
 
-			rule := Step(currAxes, f.Limit)
-			isRightTurn := f.Rules[rule]
+			rule := Step(currAxes, limit)
+			isRightTurn := rules[rule]
 
 			if !yield(currAxes) {
+				f.stop(currLine, prevLine, pointSign)
 				return
 			}
 
 			positiveSide := isRightTurn != axisRotation != pointSign
 
-			nextLine, nextPointSign := geometry[prevLine.Axis][currLine.Axis].deltas.nearestNeighbor(
+			nextLine, nextPointSign = geometry[prevLine.Axis][currLine.Axis].deltas.nearestNeighbor(
 				float64(prevLine.Offset), float64(currLine.Offset), positiveSide)
 
 			currLine, prevLine, pointSign = nextLine, currLine, nextPointSign
 		}
+
+		f.stop(currLine, prevLine, pointSign)
 	}
 }
 
 // RunTurns is used in cmd/ant-batch -ip
-func (f *Field) RunTurns(maxSteps uint64) iter.Seq2[uint64, Turn] {
-	return func(yield func(uint64, Turn) bool) {
-		initialTurn := f.InitialTurn()
-		geometry := f.geometry
-		currLine, prevLine, pointSign := initialTurn.CurrLine, initialTurn.PrevLine, initialTurn.sign
-
-		var currAxes GridAxes
+func (f *Field) RunTurns(maxSteps int) iter.Seq2[int, Turn] {
+	return func(yield func(int, Turn) bool) {
+		geometry, limit, rules,
+			currLine, prevLine, pointSign,
+			currAxes, nextLine, nextPointSign := f.start()
 
 		for i := range maxSteps {
 			axisRotation := geometry[prevLine.Axis][currLine.Axis].rotation
@@ -150,19 +170,22 @@ func (f *Field) RunTurns(maxSteps uint64) iter.Seq2[uint64, Turn] {
 				currAxes.Axis1, currAxes.Coords.Offset1 = prevLine.Axis, prevLine.Offset
 			}
 
-			rule := Step(currAxes, f.Limit)
-			isRightTurn := f.Rules[rule]
+			rule := Step(currAxes, limit)
+			isRightTurn := rules[rule]
 
 			if !yield(i, Turn{CurrLine: currLine, PrevLine: prevLine, sign: pointSign}) {
+				f.stop(currLine, prevLine, pointSign)
 				return
 			}
 
 			positiveSide := isRightTurn != axisRotation != pointSign
 
-			nextLine, nextPointSign := geometry[prevLine.Axis][currLine.Axis].deltas.nearestNeighbor(
+			nextLine, nextPointSign = geometry[prevLine.Axis][currLine.Axis].deltas.nearestNeighbor(
 				float64(prevLine.Offset), float64(currLine.Offset), positiveSide)
 
 			currLine, prevLine, pointSign = nextLine, currLine, nextPointSign
 		}
+
+		f.stop(currLine, prevLine, pointSign)
 	}
 }

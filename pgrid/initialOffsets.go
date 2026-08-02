@@ -5,15 +5,8 @@ import (
 )
 
 func (f *Field) InitialOffsets() GridOffsets {
-	return f.getOffsets(GridAxes{
-		Axis0: f.currAxis, Axis1: f.prevAxis,
-		Coords: GridCoords{
-			Offset0: OffsetInt(f.currOffset), Offset1: OffsetInt(f.prevOffset),
-		},
-	})
-}
+	ga := f.CurrTurn.GridAxes()
 
-func (f *Field) getOffsets(ga GridAxes) GridOffsets {
 	result := GridOffsets{}
 
 	result[ga.Axis0] = ga.Coords.Offset0

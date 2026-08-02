@@ -2,9 +2,12 @@
 /.idea
 
 /bin/ant*
+/bin/wcrop*
+/bin/wgrid*
 /bin/kaleidoscope*
 /results*
 /tmp
 /*.prof
+/*.pprof
 
 *_ignore*

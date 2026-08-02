@@ -4,9 +4,9 @@ import (
 	"runtime"
 )
 
-func MemStatsMB() uint64 {
+func MemStatsMB() int {
 	var m runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&m)
-	return (m.Sys - m.HeapReleased) / 1024 / 1024
+	return int(m.Sys-m.HeapReleased) / 1024 / 1024
 }

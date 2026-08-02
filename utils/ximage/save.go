@@ -27,10 +27,7 @@ func SavePNG(img image.Image, fileName string, txt map[string]string) {
 }
 
 func RemoveAlpha(img *image.NRGBA) {
-	for y := range img.Rect.Dy() {
-		yOffset := y * img.Stride
-		for x := range img.Rect.Dx() {
-			img.Pix[yOffset+x*4+3] = 255
-		}
+	for i := range len(img.Pix) / 4 {
+		img.Pix[i*4+3] = 255
 	}
 }

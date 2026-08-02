@@ -18,15 +18,14 @@ import (
 )
 
 type Flags struct {
-	alpha       bool
-	dir         string
-	gridSize    int
-	in          bool
-	open        bool
-	mark        bool
-	rectangle   image.Rectangle
-	scaleFactor int
-	verbose     bool
+	alpha     bool
+	dir       string
+	gridSize  int
+	in        bool
+	open      bool
+	mark      bool
+	rectangle ximage.RectN
+	verbose   bool
 }
 
 func main() {
@@ -39,7 +38,7 @@ func main() {
 	flag.BoolVar(&flags.open, "o", false, "Open resulting image")
 	flag.BoolVar(&flags.mark, "m", false, "Mark intersections")
 	flag.Func("r", "Overall output image rectangle, ex: [0,0]#[5120,5120]*48", func(rectangleStr string) (err error) {
-		flags.rectangle, flags.scaleFactor, err = utils.ParseRectangleStr(rectangleStr)
+		flags.rectangle, err = utils.ParseRectangleStr(rectangleStr)
 		return
 	})
 	flag.BoolVar(&flags.verbose, "v", false, "Verbose output")
@@ -66,7 +65,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	rectStr := fmt.Sprintf("%d", flags.scaleFactor)
+	rectStr := fmt.Sprintf("%d", flags.rectangle.ScaleFactor)
 
 	alphaStr := ""
 	if flags.alpha {
@@ -76,11 +75,12 @@ func main() {
 	fileName := fmt.Sprintf("%s/grid_%s_%d%s.png", flags.dir, rectStr, flags.gridSize, alphaStr)
 	halfSize, thickness, red := 10, 5, color.NRGBA{R: 255, G: 40, B: 40, A: 128}
 
-	wg := wgrid.New(flags.rectangle)
-	rectS := ximage.RectDiv(flags.rectangle, flags.scaleFactor)
-	gridImage := image.NewNRGBA(rectS)
+	rectN := flags.rectangle
+	wg := wgrid.New(rectN.Rectangle)
+	gridImage := image.NewNRGBA(rectN.RectangleS())
 	DrawMultiGrid(&wg, gridImage, flags.gridSize)
-	intersections := wg.IntersectionsMap(flags.gridSize+3, math.MaxInt)
+	visibleAxes := [pgrid.GridLinesTotal]bool{true, true, true, true, true}
+	intersections := wg.Intersections(flags.gridSize+3, math.MaxInt, visibleAxes)
 
 	if flags.mark {
 		for point, axes := range intersections {
@@ -90,7 +90,7 @@ func main() {
 			ximage.DrawSquareThick(gridImage, point, halfSize, thickness, red)
 		}
 		if flags.verbose {
-			fmt.Fprintf(os.Stderr, "%3d uniq intersections\t%s\n", len(intersections), rectS)
+			fmt.Fprintf(os.Stderr, "%3d uniq intersections\t%s\n", len(intersections), rectN.RectangleS())
 		}
 	}
 
@@ -120,10 +120,10 @@ func main() {
 
 	txt := map[string]string{
 		"rectangle":   flags.rectangle.String(),
-		"scaleFactor": fmt.Sprintf("%d", flags.scaleFactor),
+		"scaleFactor": fmt.Sprintf("%d", flags.rectangle.ScaleFactor),
 
 		"-g": strconv.Itoa(flags.gridSize),
-		"-r": utils.RectCenteredString(flags.rectangle, flags.scaleFactor),
+		"-r": flags.rectangle.CenteredString(),
 	}
 
 	ximage.SavePNG(gridImage, fileName, txt)

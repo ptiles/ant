@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"fmt"
 	"image"
 	"regexp"
 
@@ -10,7 +9,7 @@ import (
 	"github.com/ptiles/ant/utils/ximage"
 )
 
-func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor int, err error) {
+func ParseRectangleStr(rectangleStr string) (rect ximage.RectN, err error) {
 	if rectangleStr == "" {
 		return
 	}
@@ -31,7 +30,7 @@ func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor i
 		}
 		center := gridAxes.GetCenterPoint()
 		size := image.Point{X: intMatches["sizeX"], Y: intMatches["sizeY"]}.Mul(intMatches["scale"])
-		return ximage.RectCenterSize(center, size), intMatches["scale"], nil
+		return ximage.NewRectN(ximage.RectCenterSize(center, size), intMatches["scale"]), nil
 	}
 
 	exprMinMaxDiv := regexp.MustCompile(
@@ -40,7 +39,7 @@ func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor i
 	if matches := NamedIntMatches(exprMinMaxDiv, rectangleStr); matches != nil {
 		minPoint := image.Point{X: matches["minX"], Y: matches["minY"]}
 		maxPoint := image.Point{X: matches["maxX"], Y: matches["maxY"]}
-		return image.Rectangle{Min: minPoint, Max: maxPoint}, matches["scale"], nil
+		return ximage.NewRectN(image.Rectangle{Min: minPoint, Max: maxPoint}, matches["scale"]), nil
 	}
 
 	exprCenterSizeDiv := regexp.MustCompile(
@@ -49,7 +48,7 @@ func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor i
 	if matches := NamedIntMatches(exprCenterSizeDiv, rectangleStr); matches != nil {
 		center := image.Point{X: matches["centerX"], Y: matches["centerY"]}
 		size := image.Point{X: matches["sizeX"], Y: matches["sizeY"]}
-		return ximage.RectCenterSize(center, size), matches["scale"], nil
+		return ximage.NewRectN(ximage.RectCenterSize(center, size), matches["scale"]), nil
 	}
 
 	exprCenterSizeMul := regexp.MustCompile(
@@ -58,7 +57,7 @@ func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor i
 	if matches := NamedIntMatches(exprCenterSizeMul, rectangleStr); matches != nil {
 		center := image.Point{X: matches["centerX"], Y: matches["centerY"]}
 		size := image.Point{X: matches["sizeX"], Y: matches["sizeY"]}.Mul(matches["scale"])
-		return ximage.RectCenterSize(center, size), matches["scale"], nil
+		return ximage.NewRectN(ximage.RectCenterSize(center, size), matches["scale"]), nil
 	}
 
 	exprSizeMul := regexp.MustCompile(
@@ -66,9 +65,9 @@ func ParseRectangleStr(rectangleStr string) (rect image.Rectangle, scaleFactor i
 	)
 	if matches := NamedIntMatches(exprSizeMul, rectangleStr); matches != nil {
 		size := image.Point{X: matches["sizeX"], Y: matches["sizeY"]}.Mul(matches["scale"])
-		return ximage.RectCenterSize(image.Point{}, size), matches["scale"], nil
+		return ximage.NewRectN(ximage.RectCenterSize(image.Point{}, size), matches["scale"]), nil
 	}
-	return image.Rectangle{}, 0, nil
+	return ximage.NewRectN(image.Rectangle{}, 0), nil
 }
 
 func ParseCropStr(rectangleStr string) (image.Point, image.Point, error) {
@@ -95,18 +94,4 @@ func ParseCropStr(rectangleStr string) (image.Point, image.Point, error) {
 	}
 
 	return image.Point{}, image.Point{}, nil
-}
-
-func RectCenteredString(rect image.Rectangle, scaleFactor int) string {
-	if scaleFactor == 0 {
-		maxSide := max(rect.Size().X, rect.Size().Y)
-		for scaleFactor = 1; maxSide/scaleFactor > 16*1024; scaleFactor *= 2 {
-		}
-	}
-
-	center := ximage.RectCenter(rect)
-	sizeS := rect.Size().Div(scaleFactor)
-	return fmt.Sprintf("[%d,%d]#[%d,%d]*%d",
-		center.X, center.Y, sizeS.X, sizeS.Y, scaleFactor,
-	)
 }

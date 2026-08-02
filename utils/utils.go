@@ -51,7 +51,7 @@ func GetRules(antName string) ([]bool, error) {
 	return rules, nil
 }
 
-func WithSeparatorsSpacePadded(num, max uint64) string {
+func WithSeparatorsSpacePadded(num, max int) string {
 	if max == 0 {
 		return WithSeparators(num)
 	}
@@ -60,13 +60,13 @@ func WithSeparatorsSpacePadded(num, max uint64) string {
 	return fmt.Sprintf("%*s", pad, WithSeparators(num))
 }
 
-func WithSeparatorsZeroPadded(num, max uint64) string {
+func WithSeparatorsZeroPadded(num, max int) string {
 	pad := len(fmt.Sprintf("%d", max))
 	numStr := fmt.Sprintf("%0*d", pad, num)
 	return addSeparators(numStr)
 }
 
-func WithSeparators(num uint64) string {
+func WithSeparators(num int) string {
 	numStr := fmt.Sprintf("%d", num)
 	return addSeparators(numStr)
 }

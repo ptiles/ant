@@ -37,8 +37,8 @@ const noiseMax = 32 * 1024
 const noiseClear = max(MaxModifiedPoints, noiseMax)
 const visitedMapSize = noiseClear * 1.25 // 8/6.5 ~= 1.23
 
-func getDotSize(maxSteps uint64) uint64 {
-	dr := uint64(100)
+func getDotSize(maxSteps int) int {
+	dr := 100
 	de := maxSteps / 500
 	if dr > de {
 		return dr
@@ -47,7 +47,7 @@ func getDotSize(maxSteps uint64) uint64 {
 	mi := 0
 	m := [...]float32{2, 2.5, 2}
 	for {
-		next := uint64(float32(dr) * m[mi])
+		next := int(float32(dr) * m[mi])
 		if next >= de {
 			break
 		}
@@ -59,16 +59,16 @@ func getDotSize(maxSteps uint64) uint64 {
 }
 
 var noiseChars = []rune("....▁▂▂▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇████████")
-var noiseCharsLen = uint64(len(noiseChars))
+var noiseCharsLen = len(noiseChars)
 
 func ModifiedPointsStepper(
 	f *pgrid.Field,
 	modifiedImagesCh chan<- ModifiedImage,
 	pal palette.Palette,
 	steps utils.StepCounts,
-	maxNoisyDots uint64,
-	minTailSteps uint64,
-	minTailSize uint64,
+	maxNoisyDots int,
+	minTailSteps int,
+	minTailSize int,
 ) {
 	modifiedPointsCh := make(chan []gridPointColor, 64)
 
@@ -80,7 +80,7 @@ func ModifiedPointsStepper(
 	//}
 
 	points := make([]gridPointColor, MaxModifiedPoints)
-	modifiedCount := uint64(0)
+	modifiedCount := 0
 	maxSteps := steps.Max
 
 	dotSize := getDotSize(maxSteps)
@@ -92,20 +92,20 @@ func ModifiedPointsStepper(
 		utils.WithSeparators(dotSize*50),
 	)
 
-	var visited [pgrid.GridLinesTotal][pgrid.GridLinesTotal]map[pgrid.GridCoords]uint64
+	var visited [pgrid.GridLinesTotal][pgrid.GridLinesTotal]map[pgrid.GridCoords]int
 	for ax0 := range pgrid.GridLinesTotal {
 		for ax1 := range pgrid.GridLinesTotal {
-			visited[ax0][ax1] = make(map[pgrid.GridCoords]uint64, visitedMapSize)
+			visited[ax0][ax1] = make(map[pgrid.GridCoords]int, visitedMapSize)
 		}
 	}
 
 	var tail map[pgrid.GridAxes]void
 
-	stepNumber := uint64(0)
-	dotNumber := uint64(0)
-	noise := uint64(0)
+	stepNumber := 0
+	dotNumber := 0
+	noise := 0
 
-	noisyCount := uint64(0)
+	noisyCount := 0
 
 	start := time.Now()
 	lineSize := float64(dotSize * 50)
@@ -149,7 +149,7 @@ func ModifiedPointsStepper(
 					for i, point := range points {
 						if _, ok := tail[point.gridAxes]; ok {
 							shouldStop = true
-							modifiedCount = uint64(i)
+							modifiedCount = i
 							break
 						}
 					}
@@ -165,7 +165,7 @@ func ModifiedPointsStepper(
 				clearStep := stepNumber - noiseClear
 				for ax0 := range pgrid.GridLinesTotal {
 					for ax1 := range pgrid.GridLinesTotal {
-						maps.DeleteFunc(visited[ax0][ax1], func(_ pgrid.GridCoords, v uint64) bool {
+						maps.DeleteFunc(visited[ax0][ax1], func(_ pgrid.GridCoords, v int) bool {
 							return v < clearStep
 						})
 					}
@@ -192,7 +192,7 @@ func ModifiedPointsStepper(
 	if lineSizeLeft > 0 {
 		lineSize = float64(lineSizeLeft)
 	}
-	fmt.Printf("; %s st/s\n", utils.WithSeparators(uint64(lineSize/seconds)))
+	fmt.Printf("; %s st/s\n", utils.WithSeparators(int(lineSize/seconds)))
 
 	modifiedPointsCh <- points[:modifiedCount]
 	close(modifiedPointsCh)
@@ -242,7 +242,7 @@ func rectIsLarge(rect image.Rectangle) bool {
 
 type ModifiedImage struct {
 	Img   *image.RGBA
-	Steps uint64
+	Steps int
 	Save  bool
 }
 
@@ -253,7 +253,7 @@ func modifiedPointsToImages(
 	steps utils.StepCounts,
 	drawPointsFn func(rect image.Rectangle, points []gridPointColor, pal palette.Palette) *image.RGBA,
 ) {
-	stepsCount := uint64(0)
+	stepsCount := 0
 	prevPoint := image.Point{}
 
 	for points := range modifiedPointsCh {

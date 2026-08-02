@@ -125,10 +125,82 @@ func (am AxesMap) String() string {
 	return sb.String()
 }
 
-func (wg WythoffGrid) IntersectionsMap(minColumn, maxColumn int) map[image.Point]AxesMap {
-	intersections := map[image.Point]AxesMap{}
+func (am AxesMap) Lines() []string {
+	lines := make([]string, 0, 5)
+
+	for ax := range pgrid.GridLinesTotal {
+		if offset, ok := am[ax]; ok {
+			lines = append(lines, fmt.Sprintf("%s%d", axis.Name[ax], offset))
+		}
+	}
+
+	return lines
+}
+
+func (am AxesMap) LinesString() string {
+	return strings.Join(am.Lines(), ",")
+}
+
+type StartingPoint string
+
+func (am AxesMap) StartingPoints() []StartingPoint {
+	startingPoints := make([]StartingPoint, 0, len(am)*(len(am)-1)*4)
+	lines := am.Lines()
+
+	for i, line0 := range lines {
+		for _, line1 := range lines[i+1:] {
+			startingPoints = append(startingPoints,
+				StartingPoint(fmt.Sprintf("%s+%s", line0, line1)),
+				StartingPoint(fmt.Sprintf("%s-%s", line0, line1)),
+				StartingPoint(fmt.Sprintf("%s+%s", line1, line0)),
+				StartingPoint(fmt.Sprintf("%s-%s", line1, line0)),
+			)
+		}
+	}
+
+	return startingPoints
+}
+
+type IntersectionsMap map[image.Point]AxesMap
+
+func (im IntersectionsMap) NearestNeighbor(p image.Point) image.Point {
+	if _, ok := im[p]; ok {
+		return p
+	}
+
+	n := image.Point{X: p.X, Y: p.Y - 1}
+	if _, ok := im[n]; ok {
+		return n
+	}
+
+	e := image.Point{X: p.X + 1, Y: p.Y}
+	if _, ok := im[e]; ok {
+		return e
+	}
+
+	w := image.Point{X: p.X - 1, Y: p.Y}
+	if _, ok := im[w]; ok {
+		return w
+	}
+
+	s := image.Point{X: p.X, Y: p.Y + 1}
+	if _, ok := im[s]; ok {
+		return s
+	}
+
+	return p
+}
+
+func (wg WythoffGrid) Intersections(
+	minColumn, maxColumn int, visibleAxes [pgrid.GridLinesTotal]bool,
+) IntersectionsMap {
+	intersections := IntersectionsMap{}
 
 	for ax0, ax1 := range pgrid.AxesCanon() {
+		if !visibleAxes[ax0] || !visibleAxes[ax1] {
+			continue
+		}
+
 		reverse0 := wg.Ranges[ax0].reverse
 		reverse1 := wg.Ranges[ax1].reverse
 
@@ -140,9 +212,10 @@ func (wg WythoffGrid) IntersectionsMap(minColumn, maxColumn int) map[image.Point
 						Offset0: pgrid.OffsetInt(off0), Offset1: pgrid.OffsetInt(off1),
 					},
 				}
-				point := gridAxes.GetCenterPoint()
+				point := intersections.NearestNeighbor(gridAxes.GetCenterPointRound())
 
 				if wg.Contains(point) {
+					point = intersections.NearestNeighbor(point)
 					if intersections[point] == nil {
 						intersections[point] = make(AxesMap, pgrid.GridLinesTotal)
 					}
@@ -156,11 +229,15 @@ func (wg WythoffGrid) IntersectionsMap(minColumn, maxColumn int) map[image.Point
 	return intersections
 }
 
-func (wg WythoffGrid) EdgePoints(minColumn, maxColumn int) iter.Seq[[2]image.Point] {
+func (wg WythoffGrid) EdgePoints(minColumn, maxColumn int, visibleAxes [pgrid.GridLinesTotal]bool) iter.Seq[[2]image.Point] {
 	return func(yield func([2]image.Point) bool) {
 		var edgePoints [2]image.Point
 
 		for ax := range pgrid.GridLinesTotal {
+			if !visibleAxes[ax] {
+				continue
+			}
+
 			reverse := wg.Ranges[ax].reverse
 
 			for off := range reverse.MinMaxColumn(minColumn, maxColumn) {

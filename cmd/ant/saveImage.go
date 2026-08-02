@@ -14,10 +14,14 @@ import (
 	"github.com/ptiles/ant/utils"
 )
 
-func saveImageFromModifiedImages(modifiedImagesCh <-chan step.ModifiedImage, fileNameFmt string, flags *Flags, commonFlags *utils.CommonFlags) uint64 {
-	out := output.NewImage(commonFlags.Rectangle, commonFlags.ScaleFactor, flags.maxDimension)
+func saveImageFromModifiedImages(
+	modifiedImagesCh <-chan step.ModifiedImage, fileNameFmt string,
+	flags *Flags, commonFlags *utils.CommonFlags,
+) int {
+	rectangleN := commonFlags.Rectangle
+	out := output.NewImage(rectangleN, flags.maxDimension)
 
-	stepsTotal := uint64(0)
+	stepsTotal := 0
 	minSteps := commonFlags.Steps.Max * commonFlags.MinStepsPct / 100
 
 	imagesCount := 0
@@ -29,10 +33,6 @@ func saveImageFromModifiedImages(modifiedImagesCh <-chan step.ModifiedImage, fil
 			saveImages(
 				out, commonFlags.Alpha, fileNameFmt,
 				mImg.Steps, commonFlags.Steps.Max,
-				statsType{
-					Rect:        out.ResultRectN,
-					ScaleFactor: out.ScaleFactor,
-				}.txt(),
 			)
 		}
 
@@ -41,20 +41,16 @@ func saveImageFromModifiedImages(modifiedImagesCh <-chan step.ModifiedImage, fil
 	}
 
 	uniq, uMaps := pgrid.Uniq()
-	uniqPct := uint64(len(commonFlags.AntName)) * uniq * 100 / stepsTotal
+	uniqPct := len(commonFlags.AntName) * uniq * 100 / stepsTotal
 	fmt.Printf("%s steps;  %s unique points  (%d%%) in %s maps\n",
 		utils.WithSeparatorsSpacePadded(stepsTotal, commonFlags.Steps.Max),
-		utils.WithSeparators(uniq), uniqPct, utils.WithSeparators(uint64(uMaps)),
+		utils.WithSeparators(uniq), uniqPct, utils.WithSeparators(uMaps),
 	)
 
 	if stepsTotal >= minSteps && uniqPct >= commonFlags.MinUniqPct {
 		fmt.Print(saveImages(
 			out, commonFlags.Alpha, fileNameFmt,
 			stepsTotal, commonFlags.Steps.Max,
-			statsType{
-				Rect:        out.ResultRectN,
-				ScaleFactor: out.ScaleFactor,
-			}.txt(),
 		))
 
 		if flags.jsonStats {
@@ -88,7 +84,7 @@ func saveImageFromModifiedImages(modifiedImagesCh <-chan step.ModifiedImage, fil
 	return stepsTotal
 }
 
-func saveImages(out *output.Image, keepAlpha bool, fileNameFmt string, steps, max uint64, txt map[string]string) string {
+func saveImages(out *output.Image, keepAlpha bool, fileNameFmt string, steps, max int) string {
 	var fileName string
 	var result strings.Builder
 	result.WriteString("\n")
@@ -96,11 +92,12 @@ func saveImages(out *output.Image, keepAlpha bool, fileNameFmt string, steps, ma
 	fileName = fmt.Sprintf(fileNameFmt, "", utils.WithSeparatorsZeroPadded(steps, max), "png")
 	fmt.Fprintf(&result, "%s\n", fileName)
 
-	resultRectS := out.SaveImages(fileName, keepAlpha, txt)
+	resultRectS := out.SaveImages(fileName, keepAlpha)
 	resultRectN := out.ResultRectN
 	resultRectNFormatted := out.RectCenteredString()
 
-	fmt.Fprintf(&result, "\n%s %s %s\n", resultRectS.Size(), resultRectN.Size(), resultRectNFormatted)
+	fmt.Fprintf(&result, "\n%s %s %s\n",
+		resultRectS.Size(), resultRectN.Size(), resultRectNFormatted)
 
 	return result.String()
 }
@@ -108,8 +105,8 @@ func saveImages(out *output.Image, keepAlpha bool, fileNameFmt string, steps, ma
 type statsType struct {
 	AntName          string          `json:"antName"`
 	FileName         string          `json:"fileName"`
-	Steps            uint64          `json:"steps"`
-	UniqPct          uint64          `json:"uniqPct"`
+	Steps            int             `json:"steps"`
+	UniqPct          int             `json:"uniqPct"`
 	ImagesCount      int             `json:"imagesCount"`
 	MaxSide          int             `json:"maxSide"`
 	Dimensions       string          `json:"dimensions"`
@@ -125,15 +122,6 @@ type statsType struct {
 	BoundsSizes   pgrid.BoundsSize `json:"boundsSizes"`
 	BoundsSizeMin int32            `json:"boundsSizeMin"`
 	BoundsSizeMax int32            `json:"boundsSizeMax"`
-}
-
-func (st statsType) txt() map[string]string {
-	return map[string]string{
-		"rectangle":   st.Rect.String(),
-		"scaleFactor": fmt.Sprintf("%d", st.ScaleFactor),
-
-		"-r": utils.RectCenteredString(st.Rect, st.ScaleFactor),
-	}
 }
 
 func writeStats(fileNameFmt string, stats statsType) {

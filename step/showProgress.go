@@ -8,8 +8,8 @@ import (
 )
 
 func showProgress(
-	dotNumber, noise, noisyCount *uint64, start *time.Time,
-	dotSize, stepNumber, stepsMax uint64, lineSize float64,
+	dotNumber, noise, noisyCount *int, start *time.Time,
+	dotSize, stepNumber, stepsMax int, lineSize float64,
 ) {
 	// new row
 	if *dotNumber%50 == 0 {
@@ -19,7 +19,7 @@ func showProgress(
 
 		if stepNumber != 0 {
 			seconds := time.Since(*start).Seconds()
-			fmt.Printf("; %s st/s", utils.WithSeparators(uint64(lineSize/seconds)))
+			fmt.Printf("; %s st/s", utils.WithSeparators(int(lineSize/seconds)))
 			*start = time.Now()
 		}
 

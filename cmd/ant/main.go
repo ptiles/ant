@@ -64,7 +64,7 @@ func main() {
 
 	field := pgrid.New(commonFlags.Pattern, commonFlags.AntRules, commonFlags.InitialPoint)
 
-	if commonFlags.QuitOutside && field.InitialPointOutside(commonFlags.Rectangle) {
+	if commonFlags.QuitOutside && field.InitialPointOutside(commonFlags.Rectangle.Rectangle) {
 		fmt.Fprintln(os.Stderr, "Initial point is outside of rectangle.")
 		os.Exit(0)
 	}

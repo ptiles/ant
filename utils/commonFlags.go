@@ -3,19 +3,20 @@ package utils
 import (
 	"flag"
 	"fmt"
-	"image"
 	"math"
 	"os"
 	"path"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/ptiles/ant/utils/ximage"
 )
 
 type StepCounts struct {
-	Min uint64
-	Max uint64
-	Inc uint64
+	Min int
+	Max int
+	Inc int
 }
 
 func (sc StepCounts) String() string {
@@ -34,14 +35,13 @@ type CommonFlags struct {
 
 	Steps StepCounts
 
-	MaxNoisyDots uint64
-	MinStepsPct  uint64
-	MinUniqPct   uint64
-	MinTailSteps uint64
-	MinTailSize  uint64
+	MaxNoisyDots int
+	MinStepsPct  int
+	MinUniqPct   int
+	MinTailSteps int
+	MinTailSize  int
 
-	Rectangle   image.Rectangle
-	ScaleFactor int
+	Rectangle   ximage.RectN
 	QuitOutside bool
 	Monochrome  bool
 	Monochrome0 bool
@@ -59,11 +59,11 @@ func parseStepsStr(stepsStr string) (StepCounts, error) {
 	re := regexp.MustCompile(`((\d+)-)?(\d+)(%(\d+))?`)
 	result := re.FindStringSubmatch(strings.Replace(stepsStr, "_", "", -1))
 
-	minSt, _ := strconv.ParseUint(result[2], 0, 64)
-	maxSt, _ := strconv.ParseUint(result[3], 0, 64)
-	incSt, _ := strconv.ParseUint(result[5], 0, 64)
+	minSt, _ := strconv.ParseInt(result[2], 0, 64)
+	maxSt, _ := strconv.ParseInt(result[3], 0, 64)
+	incSt, _ := strconv.ParseInt(result[5], 0, 64)
 
-	return StepCounts{minSt, maxSt, incSt}, nil
+	return StepCounts{int(minSt), int(maxSt), int(incSt)}, nil
 }
 
 func (cf *CommonFlags) CommonFlagsSetup(gridLinesTotal uint8) {
@@ -80,7 +80,7 @@ func (cf *CommonFlags) CommonFlagsSetup(gridLinesTotal uint8) {
 		return
 	})
 	flag.Func("r", "Output image rectangle", func(rectangleStr string) (err error) {
-		cf.Rectangle, cf.ScaleFactor, err = ParseRectangleStr(rectangleStr)
+		cf.Rectangle, err = ParseRectangleStr(rectangleStr)
 		return
 	})
 	flag.BoolVar(&cf.QuitOutside, "rq", false, "Quit if initial point is outside of rectangle")
@@ -88,11 +88,11 @@ func (cf *CommonFlags) CommonFlagsSetup(gridLinesTotal uint8) {
 		cf.Steps, err = parseStepsStr(stepsStr)
 		return
 	})
-	flag.Uint64Var(&cf.MaxNoisyDots, "sn", 0, "Max noisy dots")
-	flag.Uint64Var(&cf.MinStepsPct, "sm", 0, "Min steps percent")
-	flag.Uint64Var(&cf.MinUniqPct, "su", 0, "Min uniq points percent")
-	flag.Uint64Var(&cf.MinTailSteps, "st", 0, "Min steps in the loop to stop when the tail is reached")
-	flag.Uint64Var(&cf.MinTailSize, "sts", 32768, "Tail size")
+	flag.IntVar(&cf.MaxNoisyDots, "sn", 0, "Max noisy dots")
+	flag.IntVar(&cf.MinStepsPct, "sm", 0, "Min steps percent")
+	flag.IntVar(&cf.MinUniqPct, "su", 0, "Min uniq points percent")
+	flag.IntVar(&cf.MinTailSteps, "st", 0, "Min steps in the loop to stop when the tail is reached")
+	flag.IntVar(&cf.MinTailSize, "sts", 32768, "Tail size")
 	flag.Float64Var(&cf.Pattern, "p", 7e-06, "Pattern radius")
 }
 
@@ -112,7 +112,7 @@ func (cf *CommonFlags) ParseArgs() {
 	}
 
 	if cf.MaxNoisyDots == 0 {
-		cf.MaxNoisyDots = math.MaxUint64
+		cf.MaxNoisyDots = math.MaxInt
 	}
 
 	cf.Dir = path.Clean(cf.Dir)

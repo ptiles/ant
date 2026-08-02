@@ -2,21 +2,21 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"iter"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/ptiles/ant/pgrid"
 	"github.com/ptiles/ant/pgrid/axis"
 	"github.com/ptiles/ant/utils"
+	"github.com/ptiles/ant/utils/ximage"
 	"github.com/ptiles/ant/wgrid"
 )
 
 type grid struct {
-	rect        image.Rectangle
-	scaleFactor int
+	rectN ximage.RectN
 
 	gridSize    int
 	gridSizeMax int
@@ -29,13 +29,12 @@ func (g *grid) rectParser() flagParser {
 			return nil
 		}
 
-		rectangle, scaleFactor, err := utils.ParseRectangleStr(rectStr)
+		rectangle, err := utils.ParseRectangleStr(rectStr)
 		if err != nil {
 			return err
 		}
 
-		g.rect = rectangle
-		g.scaleFactor = scaleFactor
+		g.rectN = rectangle
 
 		return nil
 	}
@@ -79,7 +78,7 @@ func (g *grid) minAxesParser() flagParser {
 }
 
 func (g *grid) skip() bool {
-	return g.rect.Empty() || g.gridSize == 0
+	return g.rectN.Empty() || g.gridSize == 0
 }
 
 func (g *grid) seq(debug *strings.Builder) iter.Seq[string] {
@@ -96,8 +95,9 @@ func (g *grid) seq(debug *strings.Builder) iter.Seq[string] {
 			g.gridSizeMax = math.MaxInt
 		}
 
-		wg := wgrid.New(g.rect)
-		intersections := wg.IntersectionsMap(g.gridSize, g.gridSizeMax)
+		wg := wgrid.New(g.rectN.Rectangle)
+		visibleAxes := [pgrid.GridLinesTotal]bool{true, true, true, true, true}
+		intersections := wg.Intersections(g.gridSize, g.gridSizeMax, visibleAxes)
 		startingPoints := 0
 
 		for _, axes := range intersections {

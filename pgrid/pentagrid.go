@@ -5,28 +5,29 @@ import (
 )
 
 type Field struct {
-	geometry      Geometry
-	Rules         []bool
-	Limit         uint8
-	currAxis      uint8
-	currOffset    int
-	prevPointSign bool
-	prevAxis      uint8
-	prevOffset    int
+	geometry Geometry
+	Rules    []bool
+	Limit    uint8
+	CurrTurn Turn
 }
 
 func New(radius float64, rules []bool, initialPoint string) *Field {
 	currAxis, currOffset, prevPointSign, prevAxis, prevOffset := parse.InitialPoint(initialPoint)
 
+	currLine := GridLine{Axis: currAxis, Offset: OffsetInt(currOffset)}
+	prevLine := GridLine{Axis: prevAxis, Offset: OffsetInt(prevOffset)}
+
+	turn := Turn{
+		CurrLine: currLine,
+		PrevLine: prevLine,
+		sign:     prevPointSign,
+	}
+
 	return &Field{
-		Rules:         rules,
-		Limit:         uint8(len(rules)),
-		currAxis:      currAxis,
-		currOffset:    currOffset,
-		prevPointSign: prevPointSign,
-		prevAxis:      prevAxis,
-		prevOffset:    prevOffset,
-		geometry:      newGeometry(radius),
+		Rules:    rules,
+		Limit:    uint8(len(rules)),
+		CurrTurn: turn,
+		geometry: newGeometry(radius),
 	}
 }
 

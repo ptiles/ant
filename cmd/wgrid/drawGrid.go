@@ -5,12 +5,14 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/ptiles/ant/pgrid"
 	"github.com/ptiles/ant/utils/ximage"
 	"github.com/ptiles/ant/wgrid"
 )
 
 func DrawGrid(wg *wgrid.WythoffGrid, gridImage *image.NRGBA, minColumn, maxColumn int, c color.RGBA) {
-	for edgePoints := range wg.EdgePoints(minColumn, maxColumn) {
+	visibleAxes := [pgrid.GridLinesTotal]bool{true, true, true, true, true}
+	for edgePoints := range wg.EdgePoints(minColumn, maxColumn, visibleAxes) {
 		ximage.DrawSegment(gridImage, edgePoints, c)
 	}
 }

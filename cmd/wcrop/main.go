@@ -7,20 +7,20 @@ import (
 	"math"
 	"os"
 
+	"github.com/ptiles/ant/pgrid"
 	"github.com/ptiles/ant/utils"
 	"github.com/ptiles/ant/utils/ximage"
 	"github.com/ptiles/ant/wgrid"
 )
 
 type Flags struct {
-	fileName    string
-	outPrefix   string
-	gridSize    int
-	minAxes     int
-	rectangle   image.Rectangle
-	cropSize    image.Point
-	cropCenter  image.Point
-	scaleFactor int
+	fileName   string
+	outPrefix  string
+	gridSize   int
+	minAxes    int
+	rectangle  ximage.RectN
+	cropSize   image.Point
+	cropCenter image.Point
 }
 
 func main() {
@@ -31,7 +31,7 @@ func main() {
 	flag.IntVar(&flags.gridSize, "g", 0, "Grid size")
 	flag.IntVar(&flags.minAxes, "m", 0, "Min intersecting axes")
 	flag.Func("r", "Overall output image rectangle, ex: [0,0]#[5120,5120]*48", func(rectangleStr string) (err error) {
-		flags.rectangle, flags.scaleFactor, err = utils.ParseRectangleStr(rectangleStr)
+		flags.rectangle, err = utils.ParseRectangleStr(rectangleStr)
 		return
 	})
 	flag.Func("c", "Cropped image size and center point, ex: [1280,720]#[2560,1440]", func(rectangleStr string) (err error) {
@@ -72,9 +72,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	wg := wgrid.New(flags.rectangle)
-	rectS := ximage.RectDiv(flags.rectangle, flags.scaleFactor)
-	intersections := wg.IntersectionsMap(flags.gridSize+5, math.MaxInt)
+	wg := wgrid.New(flags.rectangle.Rectangle)
+	rectS := flags.rectangle.ToRectS()
+	visibleAxes := [pgrid.GridLinesTotal]bool{true, true, true, true, true}
+	intersections := wg.Intersections(flags.gridSize+5, math.MaxInt, visibleAxes)
 
 	fmt.Fprintf(os.Stderr, "%3d uniq intersections\n", len(intersections))
 
@@ -85,7 +86,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "[%6d,%6d]x%d  |%s\n", point.X, point.Y, axesCount, axes)
 		if axesCount >= flags.minAxes {
 			crop := cropRect(point, flags.cropSize, flags.cropCenter)
-			if crop.In(rectS) {
+			if crop.In(rectS.Rectangle) {
 				crops = append(crops, crop)
 			}
 		}

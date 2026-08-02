@@ -3,8 +3,6 @@ package pgrid
 import (
 	"fmt"
 	"image"
-
-	"github.com/ptiles/ant/pgrid/axis"
 )
 
 type Turn struct {
@@ -13,14 +11,12 @@ type Turn struct {
 	sign     bool
 }
 
-func (f *Field) InitialTurn() Turn {
-	currLine := GridLine{Axis: f.currAxis, Offset: OffsetInt(f.currOffset)}
-	prevLine := GridLine{Axis: f.prevAxis, Offset: OffsetInt(f.prevOffset)}
-
-	return Turn{
-		CurrLine: currLine,
-		PrevLine: prevLine,
-		sign:     f.prevPointSign,
+func (t Turn) GridAxes() GridAxes {
+	return GridAxes{
+		Axis0: t.CurrLine.Axis, Axis1: t.PrevLine.Axis,
+		Coords: GridCoords{
+			Offset0: t.CurrLine.Offset, Offset1: t.PrevLine.Offset,
+		},
 	}
 }
 
@@ -37,26 +33,22 @@ func (f *Field) InitialPointOutside(r image.Rectangle) bool {
 }
 
 func (f *Field) InitialCenterPoint() image.Point {
-	return f.GetCenterPoint(GridAxes{
-		Axis0: f.currAxis, Axis1: f.prevAxis,
-		Coords: GridCoords{
-			Offset0: OffsetInt(f.currOffset), Offset1: OffsetInt(f.prevOffset),
-		},
-	})
+	return f.GetCenterPoint(f.CurrTurn.GridAxes())
 }
 
 func (f *Field) SeedString(seedDropBits uint8) string {
+	turn := f.CurrTurn
+	turn.CurrLine.Offset >>= seedDropBits
+	turn.PrevLine.Offset >>= seedDropBits
+
 	// Same seed for five symmetric points
 	//return fmt.Sprintf(
 	//	"%d%t%d%d",
-	//	(int(GridLinesTotal)+currAxis-prevAxis)%int(GridLinesTotal),
-	//	prevPointSign, currOffset>>seedDropBits, prevOffset>>seedDropBits,
+	//	(GridLinesTotal+turn.CurrLine.Axis-turn.PrevLine.Axis)%GridLinesTotal,
+	//	turn.sign,
+	//	turn.CurrLine.Offset, turn.PrevLine.Offset,
 	//)
 
 	// Different seeds
-	return fmt.Sprintf(
-		"%s%s%t%d%d",
-		axis.Name[f.currAxis], axis.Name[f.prevAxis],
-		f.prevPointSign, f.currOffset>>seedDropBits, f.prevOffset>>seedDropBits,
-	)
+	return turn.String()
 }

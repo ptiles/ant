@@ -56,8 +56,8 @@ func (n *names) seq(debug *strings.Builder) iter.Seq[string] {
 		minBitWidth, maxBitWidth := n.rangeMin, n.rangeMax
 
 		for bitWidth := minBitWidth; bitWidth <= maxBitWidth; bitWidth++ {
-			maxNum := uint64(1<<bitWidth) - 1
-			for num := uint64(1); num < maxNum; num++ {
+			maxNum := 1<<bitWidth - 1
+			for num := 1; num < maxNum; num++ {
 				name := numToName(num, bitWidth)
 				if !yield(fmt.Sprintf(" -n %s", name)) {
 					return
@@ -71,8 +71,8 @@ func (n *names) seq(debug *strings.Builder) iter.Seq[string] {
 	}
 }
 
-func numToName(num uint64, bitWidth int) string {
+func numToName(num int, bitWidth int) string {
 	format := fmt.Sprintf("%%0%ds", bitWidth)
-	binary := fmt.Sprintf(format, strconv.FormatUint(num, 2))
+	binary := fmt.Sprintf(format, strconv.FormatInt(int64(num), 2))
 	return strings.Replace(strings.Replace(binary, "0", "L", -1), "1", "R", -1)
 }

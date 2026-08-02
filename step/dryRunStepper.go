@@ -9,8 +9,8 @@ import (
 	"github.com/ptiles/ant/utils"
 )
 
-func DryRunStepper(f *pgrid.Field, maxSteps, maxNoisyDots uint64) {
-	modifiedCount := uint64(0)
+func DryRunStepper(f *pgrid.Field, maxSteps, maxNoisyDots int) {
+	modifiedCount := 0
 
 	dotSize := getDotSize(maxSteps)
 	fmt.Printf(
@@ -21,18 +21,18 @@ func DryRunStepper(f *pgrid.Field, maxSteps, maxNoisyDots uint64) {
 		utils.WithSeparators(dotSize*50),
 	)
 
-	var visited [pgrid.GridLinesTotal][pgrid.GridLinesTotal]map[pgrid.GridCoords]uint64
+	var visited [pgrid.GridLinesTotal][pgrid.GridLinesTotal]map[pgrid.GridCoords]int
 	for ax0 := range pgrid.GridLinesTotal {
 		for ax1 := range pgrid.GridLinesTotal {
-			visited[ax0][ax1] = make(map[pgrid.GridCoords]uint64, visitedMapSize)
+			visited[ax0][ax1] = make(map[pgrid.GridCoords]int, visitedMapSize)
 		}
 	}
 
-	stepNumber := uint64(0)
-	dotNumber := uint64(0)
-	noise := uint64(0)
+	stepNumber := 0
+	dotNumber := 0
+	noise := 0
 
-	noisyCount := uint64(0)
+	noisyCount := 0
 
 	start := time.Now()
 	lineSize := float64(dotSize * 50)
@@ -63,7 +63,7 @@ func DryRunStepper(f *pgrid.Field, maxSteps, maxNoisyDots uint64) {
 				clearStep := stepNumber - noiseClear
 				for ax0 := range pgrid.GridLinesTotal {
 					for ax1 := range pgrid.GridLinesTotal {
-						maps.DeleteFunc(visited[ax0][ax1], func(_ pgrid.GridCoords, v uint64) bool {
+						maps.DeleteFunc(visited[ax0][ax1], func(_ pgrid.GridCoords, v int) bool {
 							return v < clearStep
 						})
 					}
@@ -76,8 +76,4 @@ func DryRunStepper(f *pgrid.Field, maxSteps, maxNoisyDots uint64) {
 		stepNumber += 1
 		modifiedCount += 1
 	}
-
-	rect := f.Rect()
-	fmt.Printf("\n%s", utils.RectCenteredString(rect, 0))
-	//fmt.Printf("\n")
 }

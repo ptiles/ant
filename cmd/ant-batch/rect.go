@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"iter"
 	"math/rand/v2"
 	"strconv"
@@ -11,12 +10,12 @@ import (
 	"github.com/ptiles/ant/pgrid"
 	"github.com/ptiles/ant/pgrid/axis"
 	"github.com/ptiles/ant/utils"
+	"github.com/ptiles/ant/utils/ximage"
 	"github.com/ptiles/ant/wgrid"
 )
 
 type rect struct {
-	rect        image.Rectangle
-	scaleFactor int
+	rectN ximage.RectN
 
 	count int
 }
@@ -27,13 +26,12 @@ func (r *rect) rectParser() flagParser {
 			return nil
 		}
 
-		rectangle, scaleFactor, err := utils.ParseRectangleStr(rectStr)
+		rectangle, err := utils.ParseRectangleStr(rectStr)
 		if err != nil {
 			return err
 		}
 
-		r.rect = rectangle
-		r.scaleFactor = scaleFactor
+		r.rectN = rectangle
 
 		return nil
 	}
@@ -57,7 +55,7 @@ func (r *rect) countParser() flagParser {
 }
 
 func (r *rect) skip() bool {
-	return r.rect.Empty() || r.count == 0
+	return r.rectN.Empty() || r.count == 0
 }
 
 func (r *rect) seq(debug *strings.Builder) iter.Seq[string] {
@@ -70,7 +68,7 @@ func (r *rect) seq(debug *strings.Builder) iter.Seq[string] {
 			debug.WriteString("\nRect:")
 		}
 
-		wg := wgrid.New(r.rect)
+		wg := wgrid.New(r.rectN.Rectangle)
 
 		count := 0
 
